@@ -65,6 +65,8 @@ The program's library writes each call to the first pipe and reads the reply fro
 Vim runs in silent Ex mode, where it prints nothing, so `lib/run-program.vim` sends the program's messages to stdout.
 If the program stops with an uncaught error, the script prints Vim's message and the place of the error to stderr and exits with code 1.
 
+`bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
+
 To test the script, run `./bin/run-program-tests.sh`.
 It runs the programs in `program-tests/` with a stand-in for the caller on the other end of the pipes.
 `bin/run-tests-in-docker.sh` runs these tests after the golden tests.

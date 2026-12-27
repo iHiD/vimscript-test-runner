@@ -30,8 +30,13 @@ run_program() {
     : > "${temp_dir}/received"
     local reply call
     for reply in "$@"; do
-        IFS= read -r -t 5 call <&3 || break
-        echo "${call}" >> "${temp_dir}/received"
+        # An event such as @launched gets no reply, so the reply goes to the next call.
+        local answered=""
+        while IFS= read -r -t 5 call <&3; do
+            echo "${call}" >> "${temp_dir}/received"
+            case "${call}" in @*) ;; *) answered=yes; break ;; esac
+        done
+        [ -n "${answered}" ] || break
         printf '%b\n' "${reply}" >&4
     done
 
@@ -55,12 +60,12 @@ check() {
 }
 
 run_program program-tests/maze ok ok ok 'ok\ttrue' ok
-check "each call arrives with its line" "${calls}" "program_started 1,move 5,move 5,can_move 11,turn_left 12,"
+check "each call arrives with its line" "${calls}" "@launched tests.results_per_test tests.task_ids programs.stdout,program_started 1,move 5,move 5,can_move 11,turn_left 12,"
 check "the program's messages go to stdout" "${stdout}" " start end"
 check "a program that ends exits with 0" "${status}" 0
 
 run_program program-tests/maze ok ok ok 'ok\tfalse'
-check "a reply's value reaches the program" "${calls}" "program_started 1,move 5,move 5,can_move 11,"
+check "a reply's value reaches the program" "${calls}" "@launched tests.results_per_test tests.task_ids programs.stdout,program_started 1,move 5,move 5,can_move 11,"
 
 run_program program-tests/maze ok ok 'error\tYou walked into a wall'
 check "a failed call stops the program" "${stdout}" " start"
@@ -71,7 +76,7 @@ check "a completed run stops the program" "${stdout}" " start"
 check "a completed run exits with 0" "${status}" 0
 
 run_program program-tests/broken ok ok
-check "an error stops the program" "${calls}" "program_started 1,move 3,"
+check "an error stops the program" "${calls}" "@launched tests.results_per_test tests.task_ids programs.stdout,program_started 1,move 3,"
 check "an error is printed with its line" "${stderr}" "*E121: Undefined variable: missing*main.vim, line 4"
 check "an error exits with 1" "${status}" 1
 
