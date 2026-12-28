@@ -67,6 +67,23 @@ If the program stops with an uncaught error, the script prints Vim's message and
 
 `bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
 
+### Structured errors
+
+The runner also sends a program's errors as events, and announces `programs.structured_errors` in `@launched`.
+
+- `bin/build-program.sh` parses `main.vim` with [vim-vimlparser](https://github.com/vim-jp/vim-vimlparser) once, before any run.
+  Vim only finds most mistakes when it reaches them, after the lines before them have run, and it never reads a function that isn't called.
+  If the parser finds a mistake, the script sends `@error_raised` of the kind `syntax`, with the line and the column, and exits with code 1.
+  A missing `endif` is reported on the last line of the file.
+- The Dockerfile clones vim-vimlparser into `/opt/vim-vimlparser` at a fixed commit.
+  To check syntax outside the image, set `VIMLPARSER_DIR` to a clone of it.
+  Without the parser, and for a program in Vim9 script, which the parser can't read, the script checks nothing.
+- If the program stops with an error, `lib/run-program.vim` sends `@error_raised` of the kind `runtime`.
+  A message such as `Vim(echo):E121: Undefined variable: missing` gives the type `E121` and the message `Undefined variable: missing`.
+  A student's own `throw 'text'` has no type.
+- The runner then sends `@error_frame_added` for each running part of `main.vim`, innermost first, from Vim's `v:stacktrace`.
+  Each frame names its function, and the top level of the file has none.
+
 To test the script, run `./bin/run-program-tests.sh`.
 It runs the programs in `program-tests/` with a stand-in for the caller on the other end of the pipes.
 `bin/run-tests-in-docker.sh` runs these tests after the golden tests.
