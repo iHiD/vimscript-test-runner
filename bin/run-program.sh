@@ -24,7 +24,14 @@ fi
 # the pipe until it closes also reads the program's calls.
 if [ -n "${INTEROP_CALLS:-}" ]; then
     exec 9> "${INTEROP_CALLS}"
-    printf '@launched\ttests.results_per_test\ttests.task_ids\tprograms.stdout\n' >&9
+    features=$'tests.results_per_test\ttests.task_ids\tprograms.stdout'
+    # A Vim9 script program has no l: dictionary to read its variables from,
+    # so it runs without line tracing.
+    if ! grep -v -m 1 -E '^[[:space:]]*("|$)' "$1/main.vim" 2> /dev/null | grep -q -E '^[[:space:]]*vim9s'; then
+        export WORLDS_TRACE=1
+        features+=$'\tprograms.executed_lines'
+    fi
+    printf '@launched\t%s\n' "${features}" >&9
 fi
 
 runner_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
