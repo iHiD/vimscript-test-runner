@@ -38,6 +38,10 @@ endfunction
 
 function! interop#exec(name, ...) abort
   let l:line = s:caller_line(expand('<stack>'))
+  " The runner's tracer keeps its events until the next call.
+  if exists('*Worlds_flush')
+    call Worlds_flush()
+  endif
   call writefile([join([a:name, l:line] + a:000, "\t")], $INTEROP_CALLS, 'aS')
   let l:reply = split(ch_read(s:replies, {'timeout': 20000}), "\t", 1)
   if get(l:reply, 0, '') ==# 'done'

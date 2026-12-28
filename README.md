@@ -67,6 +67,22 @@ If the program stops with an uncaught error, the script prints Vim's message and
 
 `bin/run-program.sh` starts by sending one line on the calls pipe, which names the runner's features: `@launched`, then `tests.results_per_test`, `tests.task_ids` and `programs.stdout`, separated by tabs.
 
+### Executed lines
+
+The runner also sends the lines a program runs, and announces `programs.executed_lines` in `@launched`.
+
+- `lib/worlds-trace.vim` copies `main.vim` into a temporary folder, with a call to the tracer at the start of each line that runs, such as `call Worlds_line(12, s:, {}) | let x = Walk(2)`.
+  Vim runs a sourced file one line at a time and `|` separates commands, so every line keeps its number.
+- The tracer sends `@line_started` for each line, and `@variable_changed` for each variable that holds a new value when the next line starts or the function returns.
+  It reads a function's variables from its `l:` dictionary, the globals from `g:` and the script's variables from `s:`, and shows each value as Vim's `string()` does, such as `'text'` or `[1, 2]`.
+- A function's parameters are sent with its first line.
+  The closing line of a loop sends the loop's own line again before each new pass, and `continue` does too.
+- After 10,000 lines the tracer sends `@lines_stopped` and sends no more lines or variables.
+- The tracer keeps its events in a list, and the interop layer calls `Worlds_flush()` before each call, so the events and the calls reach the pipe in order.
+- Lines that `source` a file at the top level, comments, `else`, `endif`, `catch`, `finally`, `endtry` and continuation lines get no call.
+  Neither do `def` functions, which are compiled Vim9 script with no `l:` dictionary.
+- A program in Vim9 script (a first line of `vim9script`) runs as it is, and `@launched` leaves out `programs.executed_lines`.
+
 To test the script, run `./bin/run-program-tests.sh`.
 It runs the programs in `program-tests/` with a stand-in for the caller on the other end of the pipes.
 `bin/run-tests-in-docker.sh` runs these tests after the golden tests.
