@@ -47,7 +47,8 @@ run_program() {
         echo "${call}" >> "${temp_dir}/received"
     done
     events=$(tr '\t\n' ' ,' < "${temp_dir}/received")
-    calls=$(grep -v -E '^@(line_started|variable_changed|lines_stopped)' "${temp_dir}/received" | tr '\t\n' ' ,')
+    calls=$(grep -v -E '^@(line_started|variable_changed|lines_stopped|stdout_written)' "${temp_dir}/received" | tr '\t\n' ' ,')
+    printed=$(grep '^@stdout_written' "${temp_dir}/received" | tr '\t\n' ' ,')
     stdout=$(tr '\n' ' ' < "${temp_dir}/stdout")
     stderr=$(< "${temp_dir}/stderr")
 }
@@ -65,28 +66,29 @@ check() {
 }
 
 run_program program-tests/maze ok ok ok 'ok\ttrue' ok
-check "each call arrives with its line" "${calls}" "@launched tests.results_per_test tests.task_ids programs.stdout programs.executed_lines,program_started 1,move 5,move 5,can_move 11,turn_left 12,"
-check "the program's messages go to stdout" "${stdout}" " start end"
+check "each call arrives with its line" "${calls}" "@launched tests.results_per_test tests.task_ids programs.stdout programs.executed_lines programs.stdout_per_line,program_started 1,move 5,move 5,can_move 11,turn_left 12,"
+check "each message is sent with the line that printed it" "${printed}" "@stdout_written 9 start\\\\n,@stdout_written 14 end\\\\n,"
+check "the messages don't also go to stdout" "${stdout}" ""
 check "a program that ends exits with 0" "${status}" 0
 
 run_program program-tests/maze ok ok ok 'ok\tfalse'
-check "a reply's value reaches the program" "${calls}" "@launched tests.results_per_test tests.task_ids programs.stdout programs.executed_lines,program_started 1,move 5,move 5,can_move 11,"
+check "a reply's value reaches the program" "${calls}" "@launched tests.results_per_test tests.task_ids programs.stdout programs.executed_lines programs.stdout_per_line,program_started 1,move 5,move 5,can_move 11,"
 
 run_program program-tests/maze ok ok 'error\tYou walked into a wall'
-check "a failed call stops the program" "${stdout}" " start"
+check "a failed call stops the program" "${printed}" "@stdout_written 9 start\\\\n,"
 check "a failed call exits with 1" "${status}" 1
 
 run_program program-tests/maze ok ok ok done
-check "a completed run stops the program" "${stdout}" " start"
+check "a completed run stops the program" "${printed}" "@stdout_written 9 start\\\\n,"
 check "a completed run exits with 0" "${status}" 0
 
 run_program program-tests/broken ok ok
-check "an error stops the program" "${calls}" "@launched tests.results_per_test tests.task_ids programs.stdout programs.executed_lines,program_started 1,move 3,"
+check "an error stops the program" "${calls}" "@launched tests.results_per_test tests.task_ids programs.stdout programs.executed_lines programs.stdout_per_line,program_started 1,move 3,"
 check "an error is printed with its line" "${stderr}" "*E121: Undefined variable: missing*main.vim, line 4"
 check "an error exits with 1" "${status}" 1
 
 run_program program-tests/lines ok ok ok ok ok
-check "each line arrives before its calls, with the variables it changed" "${events}" "@launched tests.results_per_test tests.task_ids programs.stdout programs.executed_lines,program_started 1,@line_started 12,@line_started 4,@variable_changed 4 steps 2,@variable_changed 4 total 0,@line_started 5,@variable_changed 5 step 0,@line_started 6,move 6,@line_started 7,@variable_changed 7 total 1,@line_started 5,@variable_changed 5 step 1,@line_started 6,move 6,@line_started 7,@variable_changed 7 total 2,@line_started 5,@line_started 9,@variable_changed 12 x 2,@line_started 13,turn_left 13,move 13,"
+check "each line arrives before its calls, with the variables it changed" "${events}" "@launched tests.results_per_test tests.task_ids programs.stdout programs.executed_lines programs.stdout_per_line,program_started 1,@line_started 12,@line_started 4,@variable_changed 4 steps 2,@variable_changed 4 total 0,@line_started 5,@variable_changed 5 step 0,@line_started 6,move 6,@line_started 7,@variable_changed 7 total 1,@line_started 5,@variable_changed 5 step 1,@line_started 6,move 6,@line_started 7,@variable_changed 7 total 2,@line_started 5,@line_started 9,@variable_changed 12 x 2,@line_started 13,turn_left 13,move 13,"
 
 run_program program-tests/many-lines ok ok
 check "lines stop after 10,000" "$(grep -c '^@line_started' "${temp_dir}/received") $(grep '^@lines_stopped' "${temp_dir}/received" | tr '\t' ' ')" "10000 @lines_stopped 5"
@@ -94,5 +96,8 @@ check "calls go on after lines stop" "${calls}" "*,move 7,"
 
 run_program program-tests/vim9 ok ok
 check "a Vim9 script program runs without line tracing" "${events}" "@launched tests.results_per_test tests.task_ids programs.stdout,program_started 2,move 4,"
+
+run_program program-tests/output ok
+check "a message after a call names the line that made the call" "${printed}" "@stdout_written 3 in greet\\\\n,@stdout_written 6 hi\\\\n,@stdout_written 7 a\\\\nb\\\\n,@stdout_written 8 c,"
 
 exit ${exit_code}

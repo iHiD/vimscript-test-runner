@@ -21,6 +21,11 @@ var events: list<string> = []
 var started = 0
 var stopped = false
 
+# Vim has no hook on `echo`, so the program's messages are caught with
+# `redir` and sent at each line with the line that was running.
+var capturing = false
+var current = 0
+
 def Escape(text: string): string
   return text->substitute('\\', '\\\\', 'g')->substitute('\t', '\\t', 'g')->substitute('\n', '\\n', 'g')->substitute('\r', '\\r', 'g')
 enddef
@@ -64,9 +69,41 @@ def Start(n: number)
   endif
 enddef
 
+# `echo` writes its new line before the text, so a message arrives as
+# "\nstart" and is sent as "start\n".
+def Output()
+  if !capturing
+    return
+  endif
+  var text = TakeOutput()
+  if text ==# ''
+    return
+  endif
+  if text[0] ==# "\n"
+    text = text[1 :] .. "\n"
+  endif
+  add(events, "@stdout_written\t" .. (current > 0 ? string(current) : '') .. "\t" .. Escape(text))
+enddef
+
+# A compiled function can't end a `redir` it didn't start, so these two are
+# legacy Vim script.
+function TakeOutput() abort
+  redir END
+  let l:text = g:worlds_output
+  redir => g:worlds_output
+  return l:text
+endfunction
+
+function g:Worlds_capture_output() abort
+  let s:capturing = v:true
+  redir => g:worlds_output
+endfunction
+
 # Runs before each line of main.vim. It returns 0, so it can also go at the
 # start of an `elseif` condition as `Worlds_line(N, s:, l:) || cond`.
 def g:Worlds_line(n: number, script: dict<any>, locals: dict<any>): number
+  Output()
+  current = n
   if stopped
     return 0
   endif
@@ -79,6 +116,8 @@ enddef
 # Runs before the first line of a function, and sends the function's
 # parameters with that line.
 def g:Worlds_enter(n: number, script: dict<any>, locals: dict<any>, args: dict<any>)
+  Output()
+  current = n
   if !stopped
     Changes({}, script)
   endif
@@ -99,18 +138,23 @@ enddef
 
 # Runs when a function returns, through `defer`, and sends what its last line
 # changed.
+# A message printed after the call returns belongs to the line that made the
+# call, as in `echo Greet()`.
 def g:Worlds_leave(script: dict<any>, locals: dict<any>)
+  Output()
   if !stopped
     Changes(locals, script)
   endif
   if len(frames) > 1
     remove(frames, -1)
   endif
+  current = frames[-1].line
 enddef
 
 # Sends the events so far. The interop layer calls this before each call to
 # the world, so the events and the calls reach the engine in order.
 def g:Worlds_flush()
+  Output()
   if !empty(events)
     writefile(events, $INTEROP_CALLS, 'a')
     events = []

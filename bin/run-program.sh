@@ -29,7 +29,7 @@ if [ -n "${INTEROP_CALLS:-}" ]; then
     # so it runs without line tracing.
     if ! grep -v -m 1 -E '^[[:space:]]*("|$)' "$1/main.vim" 2> /dev/null | grep -q -E '^[[:space:]]*vim9s'; then
         export WORLDS_TRACE=1
-        features+=$'\tprograms.executed_lines'
+        features+=$'\tprograms.executed_lines\tprograms.stdout_per_line'
     fi
     printf '@launched\t%s\n' "${features}" >&9
 fi
