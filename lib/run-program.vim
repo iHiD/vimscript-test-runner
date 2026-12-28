@@ -14,7 +14,7 @@ catch
     call Worlds_flush()
   endif
   " The place names the traced copy, so it is put back to main.vim.
-  let s:place = substitute(v:throwpoint, '\V' . escape(fnamemodify(s:main, ':p:h'), '\'), escape(getcwd(), '\&'), 'g')
+  let s:place = substitute(v:throwpoint, '\V' . escape(resolve(fnamemodify(s:main, ':p:h')), '\'), escape(getcwd(), '\&'), 'g')
   call writefile([v:exception, s:place], '/dev/stderr', 'a')
   cquit 1
 endtry
