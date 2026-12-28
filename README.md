@@ -79,7 +79,8 @@ The runner also sends the lines a program runs, and announces `programs.executed
   The closing line of a loop sends the loop's own line again before each new pass, and `continue` does too.
 - After 10,000 lines the tracer sends `@lines_stopped` and sends no more lines or variables.
 - The tracer keeps its events in a list, and the interop layer calls `Worlds_flush()` before each call, so the events and the calls reach the pipe in order.
-- Lines that `source` a file at the top level, comments, `else`, `endif`, `catch`, `finally`, `endtry` and continuation lines get no call. Neither do `def` functions, which are compiled Vim9 script with no `l:` dictionary.
+- Lines that `source` a file at the top level, comments, `else`, `endif`, `catch`, `finally`, `endtry` and continuation lines get no call.
+  Neither do `def` functions, which are compiled Vim9 script with no `l:` dictionary.
 - A program in Vim9 script (a first line of `vim9script`) runs as it is, and `@launched` leaves out `programs.executed_lines`.
 
 To test the script, run `./bin/run-program-tests.sh`.
