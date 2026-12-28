@@ -83,6 +83,17 @@ The runner also sends the lines a program runs, and announces `programs.executed
   Neither do `def` functions, which are compiled Vim9 script with no `l:` dictionary.
 - A program in Vim9 script (a first line of `vim9script`) runs as it is, and `@launched` leaves out `programs.executed_lines`.
 
+### Stdout per line
+
+When the runner traces lines, it also sends each message with the line that printed it, and announces `programs.stdout_per_line` in `@launched`.
+
+- Vim has no hook on `echo`, so `lib/worlds-trace.vim` catches the program's messages with `redir => g:worlds_output`.
+  At each line, when a function starts or returns, and before each call, it sends what has been printed as `@stdout_written` with the line that was running.
+- When a function returns, the running line goes back to the line that called it, so `echo Greet()` names its own line.
+- `echo` writes its new line before the text, so the tracer moves it to the end, and `start` arrives as `start\n`.
+- The messages go only to the pipe, so stdout stays empty.
+- A program that uses `redir` itself stops the tracer's `redir`, and its later messages are lost.
+
 To test the script, run `./bin/run-program-tests.sh`.
 It runs the programs in `program-tests/` with a stand-in for the caller on the other end of the pipes.
 `bin/run-tests-in-docker.sh` runs these tests after the golden tests.

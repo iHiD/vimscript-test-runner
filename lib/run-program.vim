@@ -6,6 +6,9 @@ let s:main = 'main.vim'
 if $WORLDS_TRACE ==# '1'
   execute 'source' fnameescape(expand('<sfile>:p:h') . '/worlds-trace.vim')
   let s:main = Worlds_rewrite('main.vim')
+  " The tracer sends each message with the line that printed it.
+  redir END
+  call Worlds_capture_output()
 endif
 try
   execute 'source' fnameescape(s:main)
